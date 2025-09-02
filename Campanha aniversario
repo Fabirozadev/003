@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Planilha Editável com Gráficos</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background-color: #f5f5f5;
+            color: #333;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+        
+        header {
+            background: #2c3e50;
+            color: white;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        h1 {
+            font-size: 24px;
+            font-weight: 500;
+        }
+        
+        .toolbar {
+            background: #ecf0f1;
+            padding: 10px 20px;
+            display: flex;
+            gap: 10px;
+            border-bottom: 1px solid #ddd;
+        }
+        
+        button {
+            padding: 8px 16px;
+            background: #3498db;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.3s;
+        }
+        
+        button:hover {
+            background: #2980b9;
+        }
+        
+        button.save {
+            background: #27ae60;
+        }
+        
+        button.save:hover {
+            background: #219653;
+        }
+        
+        button.export {
+            background: #f39c12;
+        }
+        
+        button.export:hover {
+            background: #e67e22;
+        }
+        
+        .spreadsheet-container {
+            overflow: auto;
+            max-height: 400px;
+            border-bottom: 1px solid #ddd;
+        }
+        
+        table {
+            border-collapse: collapse;
+            width: 100%;
+        }
+        
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px 12px;
+            min-width: 100px;
+        }
+        
+        th {
+            background-color: #f2f2f2;
+            position: sticky;
+            top: 0;
+            font-weight: 600;
+            text-align: left;
+        }
+        
+        td {
+            height: 30px;
+        }
+        
+        td:focus {
+            outline: 2px solid #3498db;
+            background-color: #f0f8ff;
+        }
+        
+        .charts-container {
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        
+        .chart-box {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 1px 5px rgba(0, 0, 0, 0.1);
+            padding: 15px;
+        }
+        
+        .chart-title {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #2c3e50;
+            text-align: center;
+        }
+        
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            background: #27ae60;
+            color: white;
+            border-radius: 4px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+            transform: translateX(100%);
+            transition: transform 0.3s ease;
+        }
+        
+        .notification.show {
+            transform: translateX(0);
+        }
+        
+        @media (max-width: 768px) {
+            .charts-container {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Planilha Editável com Gráficos</h1>
+            <div class="actions">
+                <button id="addRow" title="Adicionar linha">+ Linha</button>
+                <button id="addCol" title="Adicionar coluna">+ Coluna</button>
+            </div>
+        </header>
+        
+        <div class="toolbar">
+            <button id="saveBtn" class="save">Salvar Dados</button>
+            <button id="exportBtn" class="export">Exportar CSV</button>
+            <button id="resetBtn">Restaurar Padrão</button>
+        </div>
+        
+        <div class="spreadsheet-container">
+            <table id="spreadsheet">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Produto</th>
+                        <th>Vendas</th>
+                        <th>Meta</th>
+                        <th>Desempenho</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>1</td>
+                        <td>Produto A</td>
+                        <td>1200</td>
+                        <td>1000</td>
+                        <td>120%</td>
+                    </tr>
+                    <tr>
+                        <td>2</td>
+                        <td>Produto B</td>
+                        <td>800</td>
+                        <td>900</td>
+                        <td>89%</td>
+                    </tr>
+                    <tr>
+                        <td>3</td>
+                        <td>Produto C</td>
+                        <td>1500</td>
+                        <td>1200</td>
+                        <td>125%</td>
+                    </tr>
+                    <tr>
+                        <td>4</td>
+                        <td>Produto D</td>
+                        <td>950</td>
+                        <td>1100</td>
+                        <td>86%</td>
+                    </tr>
+                    <tr>
+                        <td>5</td>
+                        <td>Produto E</td>
+                        <td>2000</td>
+                        <td>1800</td>
+                        <td>111%</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <div class="charts-container">
+            <div class="chart-box">
+                <div class="chart-title">Vendas de Produtos</div>
+                <canvas id="salesChart"></canvas>
+            </div>
+            <div class="chart-box">
+                <div class="chart-title">Desempenho vs Meta</div>
+                <canvas id="performanceChart"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <div class="notification" id="notification">Dados salvos com sucesso!</div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Elementos do DOM
+            const spreadsheet = document.getElementById('spreadsheet');
+            const saveBtn = document.getElementById('saveBtn');
+            const exportBtn = document.getElementById('exportBtn');
+            const resetBtn = document.getElementById('resetBtn');
+            const addRowBtn = document.getElementById('addRow');
+            const addColBtn = document.getElementById('addCol');
+            const notification = document.getElementById('notification');
+            
+            // Inicializar gráficos
+            let salesChart, performanceChart;
+            initCharts();
+            
+            // Tornar células editáveis
+            spreadsheet.addEventListener('dblclick', function(e) {
+                if (e.target.tagName === 'TD') {
+                    makeCellEditable(e.target);
+                }
+            });
+            
+            // Adicionar nova linha
+            addRowBtn.addEventListener('click', function() {
+                const tbody = spreadsheet.querySelector('tbody');
+                const rowCount = tbody.rows.length;
+                const colCount = tbody.rows[0].cells.length;
+                
+                const newRow = tbody.insertRow();
+                for (let i = 0; i < colCount; i++) {
+                    const cell = newRow.insertCell();
+                    if (i === 0) {
+                        cell.textContent = rowCount + 1;
+                    } else {
+                        cell.textContent = '';
+                    }
+                }
+                
+                updateCharts();
+                showNotification('Nova linha adicionada');
+            });
+            
+            // Adicionar nova coluna
+            addColBtn.addEventListener('click', function() {
+                const allRows = spreadsheet.querySelectorAll('tr');
+                const colCount = allRows[0].cells.length;
+                
+                // Adicionar cabeçalho
+                const newHeader = document.createElement('th');
+                newHeader.textContent = `Col ${colCount + 1}`;
+                allRows[0].appendChild(newHeader);
+                
+                // Adicionar células
+                for (let i = 1; i < allRows.length; i++) {
+                    const newCell = allRows[i].insertCell();
+                    newCell.textContent = '';
+                }
+                
+                updateCharts();
+                showNotification('Nova coluna adicionada');
+            });
+            
+            // Salvar dados
+            saveBtn.addEventListener('click', function() {
+                const data = getTableData();
+                localStorage.setItem('spreadsheetData', JSON.stringify(data));
+                updateCharts();
+                showNotification('Dados salvos com sucesso!');
+            });
+            
+            // Exportar CSV
+            exportBtn.addEventListener('click', function() {
+                const data = getTableData();
+                const csv = Papa.unparse(data);
+                
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.setAttribute('href', url);
+                link.setAttribute('download', 'planilha.csv');
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                
+                showNotification('CSV exportado com sucesso!');
+            });
+            
+            // Restaurar dados padrão
+            resetBtn.addEventListener('click', function() {
+                if (confirm('Isso irá restaurar os dados originais. Deseja continuar?')) {
+                    localStorage.removeItem('spreadsheetData');
+                    location.reload();
+                }
+            });
+            
+            // Carregar dados salvos
+            const savedData = localStorage.getItem('spreadsheetData');
+            if (savedData) {
+                loadTableData(JSON.parse(savedData));
+                updateCharts();
+            }
+            
+            // Função para tornar célula editável
+            function makeCellEditable(cell) {
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.value = cell.textContent;
+                input.style.width = '100%';
+                input.style.height = '100%';
+                input.style.border = 'none';
+                input.style.padding = '5px';
+                input.style.fontSize = 'inherit';
+                
+                cell.textContent = '';
+                cell.appendChild(input);
+                input.focus();
+                
+                input.addEventListener('blur', function() {
+                    cell.textContent = input.value;
+                    updateCharts();
+                });
+                
+                input.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter') {
+                        input.blur();
+                    }
+                });
+            }
+            
+            // Obter dados da tabela
+            function getTableData() {
+                const data = [];
+                const rows = spreadsheet.querySelectorAll('tr');
+                
+                for (let i = 0; i < rows.length; i++) {
+                    const row = rows[i];
+                    const cells = row.querySelectorAll('th, td');
+                    const rowData = [];
+                    
+                    for (let j = 0; j < cells.length; j++) {
+                        rowData.push(cells[j].textContent);
+                    }
+                    
+                    data.push(rowData);
+                }
+                
+                return data;
+            }
+            
+            // Carregar dados na tabela
+            function loadTableData(data) {
+                const tbody = spreadsheet.querySelector('tbody');
+                tbody.innerHTML = '';
+                
+                for (let i = 1; i < data.length; i++) {
+                    const newRow = tbody.insertRow();
+                    for (let j = 0; j < data[i].length; j++) {
+                        const cell = newRow.insertCell();
+                        cell.textContent = data[i][j];
+                    }
+                }
+            }
+            
+            // Inicializar gráficos
+            function initCharts() {
+                const salesCtx = document.getElementById('salesChart').getContext('2d');
+                const performanceCtx = document.getElementById('performanceChart').getContext('2d');
+                
+                salesChart = new Chart(salesCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: [],
+                        datasets: [{
+                            label: 'Vendas',
+                            data: [],
+                            backgroundColor: 'rgba(54, 162, 235, 0.5)',
+                            borderColor: 'rgba(54, 162, 235, 1)',
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        scales: {
+                            y: {
+                                beginAtZero: true
+                            }
+                        }
+                    }
+                });
+                
+                performanceChart = new Chart(performanceCtx, {
+                    type: 'line',
+                    data: {
+                        labels: [],
+                        datasets: [{
+                            label: 'Desempenho',
+                            data: [],
+                            backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                            borderColor: 'rgba(255, 99, 132, 1)',
+                            borderWidth: 2,
+                            tension: 0.3,
+                            fill: true
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                max: 150
+                            }
+                        }
+                    }
+                });
+                
+                updateCharts();
+            }
+            
+            // Atualizar gráficos com dados atuais
+            function updateCharts() {
+                const data = getTableData();
+                const headers = data[0];
+                const products = [];
+                const sales = [];
+                const performance = [];
+                
+                for (let i = 1; i < data.length; i++) {
+                    if (data[i][1]) products.push(data[i][1]);
+                    if (data[i][2]) sales.push(parseFloat(data[i][2]) || 0);
+                    if (data[i][4]) {
+                        // Converter porcentagem para número
+                        const perf = parseFloat(data[i][4].replace('%', '')) || 0;
+                        performance.push(perf);
+                    }
+                }
+                
+                // Atualizar gráfico de vendas
+                salesChart.data.labels = products;
+                salesChart.data.datasets[0].data = sales;
+                salesChart.update();
+                
+                // Atualizar gráfico de desempenho
+                performanceChart.data.labels = products;
+                performanceChart.data.datasets[0].data = performance;
+                performanceChart.update();
+            }
+            
+            // Mostrar notificação
+            function showNotification(message) {
+                notification.textContent = message;
+                notification.classList.add('show');
+                
+                setTimeout(function() {
+                    notification.classList.remove('show');
+                }, 3000);
+            }
+        });
+    </script>
+</body>
+</html>
